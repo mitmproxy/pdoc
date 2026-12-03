@@ -54,3 +54,10 @@ def get_field_docstring(parent: ClassOrModule, field_name: str) -> str | None:
         if computed := parent.__pydantic_computed_fields__.get(field_name, None):
             return computed.description
     return None
+
+
+def is_pydantic_field(parent: ClassOrModule, name: str) -> bool:
+    """Return whether the name belongs to a Pydantic model field."""
+    return is_pydantic_model(parent) and name in getattr(
+        parent, "__pydantic_fields__", ()
+    )

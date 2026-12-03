@@ -35,6 +35,7 @@ import sys
 import textwrap
 import traceback
 import types
+from typing import Annotated
 from typing import Any
 from typing import ClassVar
 from typing import Generic
@@ -42,6 +43,7 @@ from typing import TypeAlias
 from typing import TypedDict
 from typing import TypeVar
 from typing import cast
+from typing import get_args
 from typing import get_origin
 from typing import is_typeddict
 import warnings
@@ -326,6 +328,7 @@ class Namespace(Doc[U], metaclass=ABCMeta):
                     default_value=_pydantic.default_value(self.obj, name, obj),
                     taken_from=taken_from,
                 )
+                doc._is_pydantic_field = _pydantic.is_pydantic_field(self.obj, name)
 
             if _doc := _pydantic.get_field_docstring(cast(type, self.obj), name):
                 doc.docstring = _doc
@@ -1056,6 +1059,7 @@ class Variable(Doc[None]):
     """
 
     kind = "variable"
+    _is_pydantic_field = False
 
     default_value: (
         Any | empty
@@ -1178,11 +1182,14 @@ class Variable(Doc[None]):
     @cached_property
     def annotation_str(self) -> str:
         """The variable's type annotation as a pretty-printed str."""
-        if self.annotation is not empty:
-            formatted = formatannotation(self.annotation)
+        annotation = self.annotation
+        if self._is_pydantic_field and get_origin(annotation) is Annotated:
+            annotation = get_args(annotation)[0]
+        if annotation is not empty:
+            formatted = formatannotation(annotation)
             # type aliases don't include the module name in their __repr__, so we add it here.
-            if isinstance(self.annotation, TypeAliasType):
-                formatted = f"{self.annotation.__module__}.{formatted}"
+            if isinstance(annotation, TypeAliasType):
+                formatted = f"{annotation.__module__}.{formatted}"
             return f": {_remove_collections_abc(formatted)}"
         else:
             return ""
