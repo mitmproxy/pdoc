@@ -50,8 +50,8 @@ from pdoc import _pydantic
 from pdoc import doc_ast
 from pdoc import doc_pyi
 from pdoc import extract
-from pdoc._compat import TypeAliasType
 from pdoc._compat import formatannotation
+from pdoc._compat import is_type_alias_type
 from pdoc.doc_types import GenericAlias
 from pdoc.doc_types import NonUserDefinedCallables
 from pdoc.doc_types import empty
@@ -1126,8 +1126,8 @@ class Variable(Doc[None]):
 
     @cached_property
     def is_type_alias_type(self) -> bool:
-        """`True` if the variable is a `typing.TypeAliasType`, `False` otherwise."""
-        return isinstance(self.default_value, TypeAliasType)
+        """Whether the variable is a `TypeAliasType` from `typing` or `typing_extensions`."""
+        return is_type_alias_type(self.default_value)
 
     @cached_property
     def is_enum_member(self) -> bool:
@@ -1142,7 +1142,7 @@ class Variable(Doc[None]):
         """The variable's default value as a pretty-printed str."""
         if self.default_value is empty:
             return ""
-        if isinstance(self.default_value, TypeAliasType):
+        if is_type_alias_type(self.default_value):
             formatted = formatannotation(self.default_value.__value__)
             return _remove_collections_abc(formatted)
         elif self.annotation == TypeAlias:
@@ -1181,7 +1181,7 @@ class Variable(Doc[None]):
         if self.annotation is not empty:
             formatted = formatannotation(self.annotation)
             # type aliases don't include the module name in their __repr__, so we add it here.
-            if isinstance(self.annotation, TypeAliasType):
+            if is_type_alias_type(self.annotation):
                 formatted = f"{self.annotation.__module__}.{formatted}"
             return f": {_remove_collections_abc(formatted)}"
         else:
