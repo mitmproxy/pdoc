@@ -1016,7 +1016,13 @@ class Function(Doc[types.FunctionType]):
             return inspect.Signature(
                 [inspect.Parameter("unknown", inspect.Parameter.POSITIONAL_OR_KEYWORD)]
             )
-        mod = inspect.getmodule(self.obj)
+        # Synthesized methods (e.g. NamedTuple.__new__) may live in a throwaway
+        # module where inspect.getmodule returns None; fall back to the defining module.
+        mod = (
+            inspect.getmodule(self.obj)
+            or sys.modules.get(self.taken_from[0])
+            or sys.modules.get(self.modulename)
+        )
         globalns = _safe_getattr(mod, "__dict__", {})
         localns = globalns
         for parent_cls_name in self.qualname.split(".")[:-1]:

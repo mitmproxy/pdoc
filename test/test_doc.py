@@ -1,13 +1,16 @@
 import builtins
 import dataclasses
 from pathlib import Path
+import sys
 import types
 from unittest.mock import patch
+import warnings
 
 import pytest
 
 from pdoc import extract
 from pdoc.doc import Class
+from pdoc.doc import Function
 from pdoc.doc import Module
 from pdoc.doc import Variable
 from pdoc.doc import _environ_lookup
@@ -186,3 +189,70 @@ def test_source_file_method():
     assert m.members["Foo"].members["a_cached_function"].source_file == (
         here / "testdata" / "demo_long.py"
     )
+
+
+def test_namedtuple_forward_references(tmp_path):
+    mod_file = tmp_path / "_test_namedtuple_fwd_mod.py"
+    src = (
+        "from __future__ import annotations\n"
+        "from typing import NamedTuple, TYPE_CHECKING\n\n"
+        "if TYPE_CHECKING:\n"
+        "    from pathlib import Path as ForwardPath\n\n"
+        "class Foo(NamedTuple):\n"
+        "    bar: Bar\n"
+        "    path: ForwardPath\n\n"
+        "class Bar:\n"
+        "    pass\n"
+    )
+    mod_file.write_text(src, encoding="utf-8")
+    mod = types.ModuleType("_test_namedtuple_fwd_mod")
+    mod.__file__ = str(mod_file)
+    sys.modules["_test_namedtuple_fwd_mod"] = mod
+    try:
+        exec(compile(src, str(mod_file), "exec"), mod.__dict__)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            m = Module(mod)
+            foo_doc = m.members["Foo"]
+            assert isinstance(foo_doc, Class)
+            init_doc = foo_doc.members["__init__"]
+            assert isinstance(init_doc, Function)
+            sig = init_doc.signature
+            assert sig.parameters["bar"].annotation is mod.Bar
+            assert sig.parameters["path"].annotation is Path
+            assert foo_doc.members["bar"].annotation is mod.Bar
+            assert not caught
+    finally:
+        sys.modules.pop("_test_namedtuple_fwd_mod", None)
+
+
+@pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="PEP 695 type statement requires Python 3.12+"
+)
+def test_namedtuple_type_alias(tmp_path):
+    mod_file = tmp_path / "_test_namedtuple_alias_mod.py"
+    src = (
+        "from __future__ import annotations\n"
+        "from typing import NamedTuple\n\n"
+        "type Array = list[float]\n\n"
+        "class ArrayThing(NamedTuple):\n"
+        "    data: Array\n"
+    )
+    mod_file.write_text(src, encoding="utf-8")
+    mod = types.ModuleType("_test_namedtuple_alias_mod")
+    mod.__file__ = str(mod_file)
+    sys.modules["_test_namedtuple_alias_mod"] = mod
+    try:
+        exec(compile(src, str(mod_file), "exec"), mod.__dict__)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            m = Module(mod)
+            cls_doc = m.members["ArrayThing"]
+            assert isinstance(cls_doc, Class)
+            init_doc = cls_doc.members["__init__"]
+            assert isinstance(init_doc, Function)
+            assert init_doc.signature.parameters["data"].annotation is mod.Array
+            assert cls_doc.members["data"].annotation is mod.Array
+            assert not caught
+    finally:
+        sys.modules.pop("_test_namedtuple_alias_mod", None)
