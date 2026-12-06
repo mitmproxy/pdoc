@@ -1,4 +1,5 @@
 from pathlib import Path
+import sys
 from unittest.mock import call
 from unittest.mock import patch
 import warnings
@@ -76,3 +77,20 @@ def test_patch_showwarnings(capsys, monkeypatch):
 
     warnings.warn("test", SyntaxWarning)
     assert capsys.readouterr().err.startswith("SyntaxWarning: test (")
+
+
+def test_excluded_submodules_hide_empty_section(tmp_path, monkeypatch):
+    pkg = tmp_path / "hidden_sub_pkg"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text('"""root"""\n', encoding="utf-8")
+    (pkg / "sub.py").write_text("x = 1\n", encoding="utf-8")
+
+    monkeypatch.syspath_prepend(str(tmp_path))
+    try:
+        html = pdoc(pkg, "!hidden_sub_pkg.")
+        assert isinstance(html, str)
+        assert "<h2>Submodules</h2>" not in html
+    finally:
+        for name in list(sys.modules):
+            if name == "hidden_sub_pkg" or name.startswith("hidden_sub_pkg."):
+                sys.modules.pop(name, None)
