@@ -4,6 +4,8 @@ import sys
 
 import pytest
 
+from pdoc.doc import Module
+from pdoc.doc import Variable
 from pdoc.extract import invalidate_caches
 from pdoc.extract import mock_some_common_side_effects
 from pdoc.extract import module_mtime
@@ -150,3 +152,33 @@ def test_mock_sideeffects():
         import sys
 
         sys.stdout.reconfigure(encoding="utf-8")
+
+
+def test_walk_specs_reexported_variable_shadows_submodule(tmp_path, monkeypatch):
+    pkg = tmp_path / "shadowpkg_test"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text(
+        "from .config import config\n"
+        "from .funcs import myfunc\n"
+        "from . import sub\n"
+        "__all__ = ['config', 'myfunc', 'sub']\n",
+        encoding="utf-8",
+    )
+    (pkg / "config.py").write_text("config = {'a': 1}\n", encoding="utf-8")
+    (pkg / "funcs.py").write_text("def myfunc():\n    pass\n", encoding="utf-8")
+    (pkg / "sub.py").write_text("x = 1\n", encoding="utf-8")
+
+    monkeypatch.syspath_prepend(str(tmp_path))
+    try:
+        assert walk_specs(["shadowpkg_test"]) == [
+            "shadowpkg_test",
+            "shadowpkg_test.sub",
+        ]
+        mod = Module.from_name("shadowpkg_test")
+        assert [s.modulename for s in mod.submodules] == ["shadowpkg_test.sub"]
+        assert isinstance(mod.members["config"], Variable)
+    finally:
+        for name in list(sys.modules):
+            if name == "shadowpkg_test" or name.startswith("shadowpkg_test."):
+                sys.modules.pop(name, None)
+        Module.from_name.cache_clear()

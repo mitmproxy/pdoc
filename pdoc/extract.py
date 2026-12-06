@@ -240,7 +240,12 @@ def iter_modules2(module: types.ModuleType) -> dict[str, pkgutil.ModuleInfo]:
         getattr(module, "__path__", []), f"{module.__name__}."
     ):
         name = submodule.name.rpartition(".")[2]
-        if mod_all is None or name in mod_all:
+        # Skip submodules shadowed in module.__dict__ by non-module exports when __all__
+        # is used to re-export attributes at package level (e.g. `from .config import config`).
+        shadowed_by_member = name in module.__dict__ and not isinstance(
+            module.__dict__[name], types.ModuleType
+        )
+        if mod_all is None or (name in mod_all and not shadowed_by_member):
             submodules[name] = submodule
 
     # 2023-12: PyO3 and pybind11 submodules are not detected by pkgutil

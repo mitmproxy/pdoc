@@ -43,13 +43,15 @@
     {% endblock %}
 
     {% block nav_submodules %}
-        {% if module.submodules %}
+        {% set submodules_html %}
+            {% for submodule in module.submodules if is_public(submodule) | trim %}
+                    <li>{{ submodule.taken_from | link(text=submodule.name) }}</li>
+            {% endfor %}
+        {% endset %}
+        {% if submodules_html | trim %}
             <h2>Submodules</h2>
             <ul>
-                {% for submodule in module.submodules if is_public(submodule) | trim %}
-                    <li>{{ submodule.taken_from | link(text=submodule.name) }}</li>
-                {% endfor %}
-            </ul>
+{{ submodules_html }}            </ul>
         {% endif %}
     {% endblock %}
 
