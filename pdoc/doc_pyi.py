@@ -5,6 +5,7 @@ This makes it possible to add type hints for native modules such as modules writ
 """
 
 from __future__ import annotations
+import __future__
 
 from functools import cache
 import importlib.util
@@ -44,6 +45,22 @@ def find_stub_file(module_name: str) -> Path | None:
     return None
 
 
+class _StubFileLoader(importlib.machinery.SourceFileLoader):
+    """SourceFileLoader for ``.pyi`` stubs that enables postponed annotations per PEP 484."""
+
+    def get_code(self, fullname: str) -> types.CodeType:
+        source_path = self.get_filename(fullname)
+        # Compile directly with CO_FUTURE_ANNOTATIONS and skip bytecode caching,
+        # because cache_from_source maps foo.py and foo.pyi to the same .pyc path.
+        return compile(
+            self.get_data(source_path),
+            source_path,
+            "exec",
+            flags=__future__.annotations.compiler_flag,
+            dont_inherit=True,
+        )
+
+
 def _import_stub_file(module_name: str, stub_file: Path) -> types.ModuleType:
     """
     Import the type stub outside of the normal import machinery.
@@ -52,12 +69,10 @@ def _import_stub_file(module_name: str, stub_file: Path) -> types.ModuleType:
     is used and not the corresponding stub file.
     """
     sys.path_hooks.append(
-        importlib.machinery.FileFinder.path_hook(
-            (importlib.machinery.SourceFileLoader, [".pyi"])
-        )
+        importlib.machinery.FileFinder.path_hook((_StubFileLoader, [".pyi"]))
     )
     try:
-        loader = importlib.machinery.SourceFileLoader(module_name, str(stub_file))
+        loader = _StubFileLoader(module_name, str(stub_file))
         spec = importlib.util.spec_from_file_location(
             module_name, stub_file, loader=loader
         )
