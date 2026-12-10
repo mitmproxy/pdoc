@@ -484,6 +484,14 @@ def link_to_unicode():
     """
 
 
+class GenericReferences:
+    """
+    Parametrized generics link all of their identifiers:
+    `GenericParent[NonGenericChild]`, `GenericParent[GenericParent[NonGenericChild]]`,
+    `GenericParent[str, NonGenericChild]` and `misc.GenericParent[misc.NonGenericChild]`.
+    """
+
+
 __all__ = [
     "Issue226",
     "var_with_default_obj",
@@ -528,4 +536,5 @@ __all__ = [
     "DataclassStructure",
     "MötörCrüe",
     "link_to_unicode",
+    "GenericReferences",
 ]

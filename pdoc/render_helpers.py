@@ -401,10 +401,26 @@ def linkify(
         # No matches found.
         return text
 
+    def linkify_dispatch(m: re.Match):
+        if m.group("generic"):
+            # Link every identifier in a parametrized generic like `Foo[Bar, Wibble]`.
+            return re.sub(
+                r"(?<![\w.])(?!\d)\w+(?:\.(?!\d)\w+)*", linkify_repl, m.group(0)
+            )
+        return linkify_repl(m)
+
     return Markup(
         re.sub(
             r"""
-            # Part 1: foo.bar or foo.bar() (without backticks)
+            # Part 3: `Foo[Bar, Wibble]`, where we want to link each of the identifiers.
+            (?P<generic>
+                (?<=<code>)
+                (?!\d)[\w.]+  # the generic, e.g. "Foo" or "foo.Foo"
+                \[[\w.,\[\]\ ]*\]  # its parameters, e.g. "[Bar, Wibble]" or "[Bar[Wibble]]"
+                (?=</code>(?!</a>))
+            )
+
+            | # Part 1: foo.bar or foo.bar() (without backticks)
             (?<![/=?#&\.])  # heuristic: not part of a URL
             # First part of the identifier (e.g. "foo") - this is optional for relative references.
             (?:
@@ -429,7 +445,7 @@ def linkify(
             (?:\(\))?
             (?=</code>(?!</a>))
             """,
-            linkify_repl,
+            linkify_dispatch,
             code,
             flags=re.VERBOSE,
         )
