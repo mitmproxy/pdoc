@@ -32,6 +32,9 @@ pdoc your_python_module
 pdoc ./my_project.py
 ```
 
+To use a specific browser, run `pdoc --no-browser your_python_module` and open
+the URL printed in your terminal. Automatic launch may ignore your browser preference.
+
 Run `pdoc pdoc` to see pdoc's own documentation, 
 run `pdoc --help` to view the command line flags, 
 or check our [hosted copy of the documentation](https://pdoc.dev/docs/pdoc.html).

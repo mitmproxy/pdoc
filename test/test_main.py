@@ -27,15 +27,25 @@ def test_cli_version(capsys):
     assert "pdoc:" in capsys.readouterr().out
 
 
-def test_cli_web(capsys):
+@pytest.mark.parametrize("no_browser", [False, True])
+def test_cli_web(capsys, no_browser):
+    args = [str(here / "testdata" / "demopackage" / "_child_d.py")]
+    if no_browser:
+        args.append("--no-browser")
     with patch("pdoc.web.open_browser") as open_browser:
         with patch(
             "pdoc.web.DocServer.serve_forever", side_effect=KeyboardInterrupt
         ) as serve_forever:
-            cli([str(here / "testdata" / "demopackage" / "_child_d.py")])
-    assert open_browser.call_args[0][0].startswith("http://localhost")
+            cli(args)
+    output = capsys.readouterr().out
+    assert output.startswith("pdoc server ready at http://localhost:")
     assert serve_forever.call_args == call()
-    assert capsys.readouterr().out.startswith("pdoc server ready")
+    if no_browser:
+        open_browser.assert_not_called()
+    else:
+        open_browser.assert_called_once_with(
+            output.strip().removeprefix("pdoc server ready at ")
+        )
 
 
 def test_cli_web_port_used(capsys):
