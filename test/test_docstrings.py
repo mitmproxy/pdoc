@@ -108,3 +108,23 @@ def test_rst_include_invalid_options():
             ".. include:: ../README.md\n   :start-line: invalid",
             here / "test_docstrings.py",
         )
+
+
+@pytest.mark.parametrize("reference", ["project-guide_", "`project-guide`_"])
+def test_rst_named_hyperlink(reference):
+    source = (
+        f"See {reference} for details.\n\n"
+        ".. _project-guide: https://example.com/guide\n"
+    )
+
+    assert docstrings.rst(source, None).strip() == (
+        "See [project-guide](https://example.com/guide) for details."
+    )
+
+
+def test_rst_does_not_link_suffix_of_unresolved_reference():
+    source = "See appendix_ and x_.\n\n.. _x: https://example.com/x\n"
+
+    assert docstrings.rst(source, None).strip() == (
+        "See appendix_ and [x](https://example.com/x)."
+    )
