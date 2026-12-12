@@ -379,7 +379,12 @@ def _rst_links(contents: str) -> str:
         contents,
         flags=re.MULTILINE,
     )
-    contents = re.sub(r"(?P<id>[A-Za-z0-9_\-.:+]|`[^`]+`)_", replace_link, contents)
+    # Match the whole simple reference name, not the character before "_".
+    contents = re.sub(
+        r"(?P<id>(?<![\w.+:-])[A-Za-z0-9]+(?:[_.:+-][A-Za-z0-9]+)*|`[^`]+`)_(?!\w)",
+        replace_link,
+        contents,
+    )
     return contents
 
 
