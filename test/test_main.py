@@ -22,6 +22,35 @@ def test_cli(capsys, tmp_path):
     assert capsys.readouterr().out.startswith("usage:")
 
 
+def test_hide_reexport_in_template(monkeypatch, tmp_path):
+    package = tmp_path / "xsample"
+    package.mkdir()
+    (package / "__init__.py").write_text(
+        'from .core import Entry\n__all__ = ["Entry"]\n'
+    )
+    (package / "core.py").write_text('class Entry:\n    "Public item in core."\n')
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    baseline = tmp_path / "baseline"
+    cli(["xsample", "xsample.core", "-o", str(baseline)])
+    assert 'id="Entry"' in (baseline / "xsample.html").read_text()
+
+    templates = tmp_path / "templates"
+    templates.mkdir()
+    (templates / "module.html.jinja2").write_text(
+        '{% extends "default/module.html.jinja2" %}\n'
+        "{% macro is_public(doc) %}\n"
+        '    {% if doc.fullname != "xsample.Entry" %}\n'
+        "        {{ default_is_public(doc) }}\n"
+        "    {% endif %}\n"
+        "{% endmacro %}\n"
+    )
+    filtered = tmp_path / "filtered"
+    cli(["xsample", "xsample.core", "-t", str(templates), "-o", str(filtered)])
+    assert 'id="Entry"' not in (filtered / "xsample.html").read_text()
+    assert 'id="Entry"' in (filtered / "xsample/core.html").read_text()
+
+
 def test_cli_version(capsys):
     cli(["--version"])
     assert "pdoc:" in capsys.readouterr().out

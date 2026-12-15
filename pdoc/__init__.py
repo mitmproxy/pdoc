@@ -203,6 +203,25 @@ As a last resort, you can override pdoc's behavior with a custom module template
 You can find an example at
 [`examples/custom-template/module.html.jinja2`](https://github.com/mitmproxy/pdoc/blob/main/examples/custom-template/module.html.jinja2).
 
+### Hide a re-export on one page
+
+A re-export and its original definition can be the same Python object. For example, after
+`from .core import Entry` in `xsample/__init__.py`, changing `Entry.__doc__` there to mark it
+as private also hides `Entry` on the `xsample.core` page.
+
+If `Entry` should stay public in Python but only be documented in `xsample.core`, leave its
+docstring alone. In your custom `module.html.jinja2`, exclude the re-export by its fully
+qualified documentation name and leave default visibility rules in place for other names:
+
+```jinja2
+{% extends "default/module.html.jinja2" %}
+{% macro is_public(doc) %}
+    {% if doc.fullname != "xsample.Entry" %}
+        {{ default_is_public(doc) }}
+    {% endif %}
+{% endmacro %}
+```
+
 Hiding an item only removes it from documentation. It is still displayed in the source code when clicking the "View Source" button.
 
 ## ...exclude submodules from being documented?
