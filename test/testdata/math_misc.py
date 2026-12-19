@@ -21,23 +21,23 @@ def test_math_newline():
     r"""
     Markdown should not consume double backslashes (math newlines) in math mode.
 
-    Currently broken:
+    A starred environment also needs its literal asterisks.
 
     $$
-    \begin{align\*}
+    \begin{align*}
     f(x) &= x^2\\
          &= x \cdot x
-    \end{align\*}
+    \end{align*}
     $$
 
-    Workaround (escaping `\\`):
+    The two rows of the following matrix should stay separate.
 
     $$
-    \begin{align\*}
-    f(x) &= x^2\\\\
-         &= x \cdot x
-    \end{align\*}
-    $$
+    \begin{bmatrix}
+    a & b \\
+    c & d
+    \end{bmatrix}
+    $$.
     """
 
 
@@ -45,19 +45,9 @@ def test_markdown_newline():
     r"""
     Markdown newlines (`\n\n`) should not emit a paragraph break in math mode.
 
-    Currently broken:
-
     $$
     x + y
 
-    = z
-    $$
-
-    Workaround (no empty lines in math mode):
-
-    $$
-    x + y
-    % comment
     = z
     $$
     """
@@ -66,21 +56,11 @@ def test_markdown_newline():
 def test_macros():
     r"""
     Markdown should not capture headings (`#`) in math mode.
-    Currently broken:
-
     $$
     \newcommand{\define}[2]
     {
     #1 \quad \text{#2}
     }
-    \define{e^{i\pi}+1=0}{Euler's identity}
-    $$
-
-
-    Workaround (no lines with leading `#`):
-
-    $$
-    \newcommand{\define}[2]{#1 \quad \text{#2}}
     \define{e^{i\pi}+1=0}{Euler's identity}
     $$
     """

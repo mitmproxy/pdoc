@@ -4,6 +4,8 @@ from collections.abc import Mapping
 
 import pytest
 
+from pdoc.docstrings import rst
+import pdoc.render
 from pdoc.render_helpers import edit_url
 from pdoc.render_helpers import module_candidates
 from pdoc.render_helpers import possible_sources
@@ -161,3 +163,96 @@ def test_mixed_toc():
 )
 def test_markdown_autolink(md, html):
     assert to_html(md) == html
+
+
+def test_display_math(monkeypatch):
+    md = r"""**Matrix**
+
+$$
+\begin{bmatrix}
+a & b \\
+c & d
+\end{bmatrix}
+$$."""
+    plain = to_html(md)
+    with monkeypatch.context() as m:
+        m.setitem(pdoc.render.env.globals, "math", True)
+        html = to_html(md)
+        assert "<strong>Matrix</strong>" in html
+        assert r"a &amp; b \\" in html.splitlines()
+        assert "$$.</p>" in html
+        assert html != plain
+    assert to_html(md) == plain
+
+
+def test_rst_display_math(monkeypatch):
+    monkeypatch.setitem(pdoc.render.env.globals, "math", True)
+    md = rst(r".. math:: \begin{align*} x &< y \end{align*}", None)
+    assert to_html(md) == (
+        r"<p>$$\begin{align*} x &amp;&lt; y \end{align*}$$</p>" + "\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "md",
+    [
+        "```\n$$\na & b\n$$\n```",
+        "$$\n\n```\nexample\n```\n\n$$",
+        "$$\n\n<div>example</div>\n\n$$",
+        "    $$\n    a & b\n    $$",
+        "$$\n**unfinished**",
+        "A price of $5 and **another** of $10.",
+    ],
+)
+def test_display_math_ignores_non_math(md, monkeypatch):
+    plain = to_html(md)
+    monkeypatch.setitem(pdoc.render.env.globals, "math", True)
+    assert to_html(md) == plain
+
+
+def test_display_math_in_list(monkeypatch):
+    monkeypatch.setitem(pdoc.render.env.globals, "math", True)
+    html = to_html("- item\n\n  $$\n  *x*\n  $$")
+    assert html.index("*x*") < html.index("</li>")
+
+
+def test_display_math_html_escaping(monkeypatch):
+    monkeypatch.setitem(pdoc.render.env.globals, "math", True)
+    md = r"$$a &lt; b &amp; c &gt; d <x> \& y$$"
+    assert (
+        to_html(md) == r"<p>$$a &lt; b &amp; c &gt; d &lt;x&gt; \&amp; y$$</p>" + "\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "example",
+    [
+        "The energy is $$E = mc^2\n$$",
+        "`$$`",
+        "``a ` $$``",
+        "A lone `",
+        "    echo $$",
+        '>>> "$$" in s\nTrue',
+        ">>> print(s)\n$$",
+        "Use $$ for display math.",
+    ],
+)
+def test_display_math_delimiter_pairing(example, monkeypatch):
+    monkeypatch.setitem(pdoc.render.env.globals, "math", True)
+    md = rf"""Example:
+
+{example}
+
+$$
+a \\ b
+$$
+
+See **x** and `code`.
+
+$$
+c \\ d
+$$"""
+    html = to_html(md)
+    assert "<p>See <strong>x</strong> and <code>code</code>.</p>" in html
+    assert r"a \\ b" in html.splitlines()
+    assert r"c \\ d" in html.splitlines()
