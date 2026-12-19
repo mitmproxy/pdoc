@@ -4,6 +4,9 @@
 
 ## Unreleased: pdoc next
 
+- With `--math`, display formulas starting a line with `$$` now preserve TeX row breaks
+  and literal asterisks. Remove any extra Markdown escaping in those formulas
+  (for example, use `\\` instead of `\\\\` and `align*` instead of `align\*` in raw docstrings).
 - Fix incorrect ordering of `start-after`/`end-before` in RST include directives.
   ([#876](https://github.com/mitmproxy/pdoc/pull/876), @JohanKarlbergg)
 - Support Pydantic [`computed_field`](https://docs.pydantic.dev/2.0/usage/computed_fields/) descriptions ([#855](https://github.com/mitmproxy/pdoc/pull/855), @avhz)

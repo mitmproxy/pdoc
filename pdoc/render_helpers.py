@@ -168,17 +168,67 @@ def format_signature(sig: inspect.Signature, colon: bool) -> Markup:
     return Markup(rendered)
 
 
-@cache
+class _DisplayMath(markdown2.Extra):
+    """Keep display math intact until MathJax processes the rendered page."""
+
+    name = "pdoc-display-math"
+    # Run once after fenced code and raw HTML blocks have been set aside.
+    order = (markdown2.Stage.LINK_DEFS,), ()
+
+    def test(self, text: str) -> bool:
+        return "$$" in text
+
+    def run(self, text: str) -> str:
+        def protect(match: re.Match[str]) -> str:
+            # Skip code spans and pairs that started in the middle of a line.
+            if match["indent"] is None:
+                return match[0]
+            formula = match["formula"]
+            # A formula cannot span a separate HTML or code block.
+            if any(line in self.md.html_blocks for line in formula.splitlines()):
+                return match[0]
+            # Preserve existing character references and TeX escapes such as \&.
+            formula = re.sub(r"&(?!#?\w+;)", "&amp;", formula)
+            formula = formula.replace("<", "&lt;").replace(">", "&gt;")
+            # Keep indentation visible to the Markdown list parser.
+            return match["indent"] + self.md._hash_span(formula)
+
+        return re.sub(
+            r"""(?mx)
+              (?<!\\) (`+) (?!`) (?:.|\n(?!\n))+? (?<!`) \1 (?!`)  # code span
+            | (?:\A|(?<=\n\n)) (?:[ ]{4}.*\n)+                 # indented code
+            | ^[ ]{0,3}>>>[ ].*\n (?:.+\n)*                    # Python console
+            | (?P<indent> ^[ ]{0,3} )
+              (?P<formula> \$\$(?!\$) (?s:.*?) (?<!\$)\$\$(?!\$) )
+            | (?<![\\$])\$\$(?!\$) (?:.|\n(?!\n))*? (?<!\$)\$\$(?!\$)  # inline pair
+            """,
+            protect,
+            text,
+        )
+
+
+_DisplayMath.register()
+
+
 def to_html(docstring: str) -> str:
     """
     Convert `docstring` from Markdown to HTML.
     """
+    return _to_html(docstring, pdoc.render.env.globals["math"])
+
+
+@cache
+def _to_html(docstring: str, math: bool) -> str:
+    extras = markdown_extensions
+    if math:
+        extras = {**extras, _DisplayMath.name: None}
+
     # careful: markdown2 returns a subclass of str with an extra
     # .toc_html attribute. don't further process the result,
     # otherwise this attribute will be lost.
     return markdown2.markdown(  # type: ignore
         docstring,
-        extras=markdown_extensions,
+        extras=extras,
         link_patterns=markdown_link_patterns,
     )
 
