@@ -79,7 +79,24 @@ def test_backported_type_alias(tmp_path):
         encoding="utf-8",
     )
 
-    cli([str(module), "--no-show-source", "-o", str(tmp_path)])
+    consumer = tmp_path / "alias_consumer.py"
+    consumer.write_text(
+        "import backported_alias\nclass Value: ...\nitem: backported_alias.Value\n",
+        encoding="utf-8",
+    )
+
+    cli(
+        [
+            str(module),
+            str(consumer),
+            "--no-show-source",
+            "--no-search",
+            "-o",
+            str(tmp_path),
+        ]
+    )
+    usage = (tmp_path / "alias_consumer.html").read_text(encoding="utf-8")
+    assert 'href="backported_alias.html#Value">backported_alias.Value</a>' in usage
     html = (tmp_path / "backported_alias.html").read_text(encoding="utf-8")
     assert '<span class="def">type</span> <span class="name">Value</span>' in html
     assert '<span class="default_value">str | bytes</span>' in html

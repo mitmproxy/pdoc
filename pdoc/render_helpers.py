@@ -306,6 +306,13 @@ def module_candidates(identifier: str, current_module: str) -> Iterable[str]:
         yield identifier
 
 
+def _link_target(doc: pdoc.doc.Doc) -> object:
+    # Variables have no obj, but aliases have an identity across re-exports.
+    if isinstance(doc, pdoc.doc.Variable) and doc.is_type_alias_type:
+        return doc.default_value
+    return doc.obj
+
+
 @pass_context
 def linkify(
     context: Context, code: str, namespace: str = "", shorten: bool = True
@@ -369,7 +376,7 @@ def linkify(
         target_object = None
         for module_name, qualname in sources:
             if doc := context["all_modules"].get(module_name, {}).get(qualname):
-                target_object = doc.obj
+                target_object = _link_target(doc)
                 break
 
         # Look at the different modules where our target object may be exposed.
@@ -384,7 +391,7 @@ def linkify(
                 # and verify that it's pointing to the right thing and is public.
                 if (
                     doc
-                    and (target_object is doc.obj or target_object is None)
+                    and (target_object is _link_target(doc) or target_object is None)
                     and context["is_public"](doc).strip()
                 ):
                     if shorten:
