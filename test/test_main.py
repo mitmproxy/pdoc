@@ -65,6 +65,45 @@ def test_api(tmp_path):
         f.write_bytes(b"# syntax error will be inserted by test here\n")
 
 
+def test_backported_type_alias(tmp_path):
+    typing_extensions = pytest.importorskip("typing_extensions")
+    if not hasattr(typing_extensions, "TypeAliasType"):
+        pytest.skip("typing_extensions does not provide TypeAliasType")
+
+    module = tmp_path / "backported_alias.py"
+    module.write_text(
+        "from typing_extensions import TypeAliasType\n"
+        'Value = TypeAliasType("Value", str | bytes)\n'
+        'example: Value = "sample"\n'
+        "def convert(value: Value) -> str: ...\n",
+        encoding="utf-8",
+    )
+
+    consumer = tmp_path / "alias_consumer.py"
+    consumer.write_text(
+        "import backported_alias\nclass Value: ...\nitem: backported_alias.Value\n",
+        encoding="utf-8",
+    )
+
+    cli(
+        [
+            str(module),
+            str(consumer),
+            "--no-show-source",
+            "--no-search",
+            "-o",
+            str(tmp_path),
+        ]
+    )
+    usage = (tmp_path / "alias_consumer.html").read_text(encoding="utf-8")
+    assert 'href="backported_alias.html#Value">backported_alias.Value</a>' in usage
+    html = (tmp_path / "backported_alias.html").read_text(encoding="utf-8")
+    assert '<span class="def">type</span> <span class="name">Value</span>' in html
+    assert '<span class="default_value">str | bytes</span>' in html
+    assert 'class="annotation">: <a href="#Value">Value</a>' in html
+    assert '<span class="n">Value</span></span>' in html
+
+
 def test_patch_showwarnings(capsys, monkeypatch):
     monkeypatch.setattr(warnings, "showwarning", _nicer_showwarning)
 
