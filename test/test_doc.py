@@ -1,6 +1,7 @@
 import builtins
 import dataclasses
 from pathlib import Path
+import sys
 import types
 from unittest.mock import patch
 
@@ -186,3 +187,29 @@ def test_source_file_method():
     assert m.members["Foo"].members["a_cached_function"].source_file == (
         here / "testdata" / "demo_long.py"
     )
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 695 type alias")
+def test_type_alias_with_type_checking_import(tmp_path, monkeypatch):
+    (tmp_path / "guarded_alias.py").write_text(
+        "from typing import TYPE_CHECKING\n"
+        "if TYPE_CHECKING:\n"
+        "    from pathlib import Path\n"
+        "type Paths = list[Path]\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    with patch.dict(sys.modules):
+        mod = Module(extract.load_module("guarded_alias"))
+        assert mod.members["Paths"].default_value_str == "list[pathlib.Path]"
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 695 type alias")
+def test_type_alias_with_missing_name(tmp_path, monkeypatch):
+    (tmp_path / "missing_alias.py").write_text("type Items = list[Unknown]\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    with patch.dict(sys.modules):
+        mod = Module(extract.load_module("missing_alias"))
+        with pytest.warns(
+            UserWarning, match="Error resolving type alias missing_alias.Items"
+        ):
+            assert mod.members["Items"].default_value_str == ""

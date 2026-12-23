@@ -54,6 +54,7 @@ from pdoc._compat import TypeAliasType
 from pdoc._compat import formatannotation
 from pdoc.doc_types import GenericAlias
 from pdoc.doc_types import NonUserDefinedCallables
+from pdoc.doc_types import _eval_type_checking_sections
 from pdoc.doc_types import empty
 from pdoc.doc_types import resolve_annotations
 from pdoc.doc_types import safe_eval_type
@@ -1143,7 +1144,18 @@ class Variable(Doc[None]):
         if self.default_value is empty:
             return ""
         if isinstance(self.default_value, TypeAliasType):
-            formatted = formatannotation(self.default_value.__value__)
+            alias = self.default_value
+            try:
+                value = alias.__value__
+            except NameError:
+                # PEP 695 evaluates the alias lazily, outside resolve_annotations.
+                try:
+                    _eval_type_checking_sections(sys.modules[alias.__module__], set())
+                    value = alias.__value__
+                except Exception as e:
+                    warnings.warn(f"Error resolving type alias {self.fullname}: {e}")
+                    return ""
+            formatted = formatannotation(value)
             return _remove_collections_abc(formatted)
         elif self.annotation == TypeAlias:
             formatted = formatannotation(self.default_value)
