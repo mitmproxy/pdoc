@@ -108,3 +108,15 @@ def test_rst_include_invalid_options():
             ".. include:: ../README.md\n   :start-line: invalid",
             here / "test_docstrings.py",
         )
+
+
+def test_mixed_auto_footnotes():
+    source = "Symbol [*]_ and number [#]_. Extra [*]_.\n\n.. [#] number\n.. [*] symbol"
+    assert docstrings.rst(source, None) == (
+        "Symbol [^fn-2] and number [^fn-1]. Extra [*]_.\n\n"
+        "[^fn-1]: number\n[^fn-2]: symbol"
+    )
+
+
+def test_undefined_footnote():
+    assert docstrings.rst("See [#missing]_.", None) == "See [#missing]_."

@@ -14,6 +14,7 @@ accompanied by matching snapshot tests in `test/testdata/`.
 from __future__ import annotations
 
 import base64
+from collections import deque
 from functools import cache
 import inspect
 import mimetypes
@@ -305,13 +306,15 @@ def rst(contents: str, source_file: Path | None) -> str:
 def _rst_footnotes(contents: str) -> str:
     """Convert reStructuredText footnotes"""
     footnotes: set[str] = set()
-    autonum: int
+    automatic: dict[str, deque[str]] = {"*": deque(), "#": deque()}
 
     def register_footnote(m: re.Match[str]) -> str:
         nonlocal autonum
         fn_id = m.group("id")
         if fn_id in "*#":
+            queue = automatic[fn_id]
             fn_id = f"fn-{autonum}"
+            queue.append(fn_id)
             autonum += 1
         fn_id = fn_id.lstrip("#*")
         footnotes.add(fn_id)
@@ -335,18 +338,17 @@ def _rst_footnotes(contents: str) -> str:
     )
 
     def replace_references(m: re.Match[str]) -> str:
-        nonlocal autonum
         fn_id = m.group("id")
-        if fn_id in "*#":
-            fn_id = f"fn-{autonum}"
-            autonum += 1
+        if fn_id in automatic:
+            if not automatic[fn_id]:
+                return m.group(0)
+            fn_id = automatic[fn_id].popleft()
         fn_id = fn_id.lstrip("#*")
         if fn_id in footnotes:
             return f"[^{fn_id}]"
         else:
             return m.group(0)
 
-    autonum = 1
     contents = re.sub(r"\[(?P<id>\d+|[#*]\w*)]_", replace_references, contents)
     return contents
 
