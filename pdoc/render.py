@@ -111,7 +111,7 @@ def html_module(
         # Use the template's visibility rules once per page.
         return frozenset(
             m.qualname or m.name
-            for m in module.flattened_own_members
+            for m in module.own_members
             if is_public(m).strip()
         )
 

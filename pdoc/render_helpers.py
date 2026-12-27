@@ -198,6 +198,9 @@ def to_html(docstring: str, reserved_ids: frozenset[str] = frozenset()) -> str:
 @pass_context
 def to_html_with_context(context: Context, docstring: str) -> str:
     """Reserve this module's member names when generating Markdown heading IDs."""
+    if "member_names" not in context:
+        # The search index renders this template without a module page.
+        return to_html(docstring)
     names = context["member_names"](context["is_public"])
     return to_html(docstring, names)
 
