@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from functools import cache
 import os
 from pathlib import Path
 import types
+from typing import Callable
 from typing import Literal
 from typing import Mapping
 from typing import cast
@@ -23,7 +25,7 @@ from pdoc.render_helpers import link
 from pdoc.render_helpers import linkify
 from pdoc.render_helpers import minify_css
 from pdoc.render_helpers import root_module_name
-from pdoc.render_helpers import to_html
+from pdoc.render_helpers import to_html_with_context
 from pdoc.render_helpers import to_markdown_with_context
 from pdoc.search import make_index
 from pdoc.search import precompile_index
@@ -103,8 +105,19 @@ def html_module(
     - If `mtime` is given, include additional JavaScript on the page for live-reloading.
       This is only passed by `pdoc.web`.
     """
+
+    @cache
+    def member_names(is_public: Callable[[pdoc.doc.Doc], str]) -> frozenset[str]:
+        # Use the template's visibility rules once per page.
+        return frozenset(
+            m.qualname or m.name
+            for m in module.own_members
+            if is_public(m).strip()
+        )
+
     return env.get_template("module.html.jinja2").render(
         module=module,
+        member_names=member_names,
         all_modules=all_modules,
         root_module_name=root_module_name(all_modules),
         edit_url=edit_url(
@@ -187,7 +200,7 @@ The Jinja2 environment used to render all templates.
 You can modify this object to add custom filters and globals.
 """
 env.filters["to_markdown"] = to_markdown_with_context
-env.filters["to_html"] = to_html
+env.filters["to_html"] = to_html_with_context
 env.filters["highlight"] = highlight
 env.filters["format_signature"] = format_signature
 env.filters["linkify"] = linkify
