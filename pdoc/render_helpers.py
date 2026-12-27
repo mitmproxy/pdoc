@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 from functools import cache
 import html
+from html.parser import HTMLParser
 import inspect
 import os
 import re
@@ -306,6 +307,34 @@ def module_candidates(identifier: str, current_module: str) -> Iterable[str]:
         yield identifier
 
 
+class _ReferenceStarts(HTMLParser):
+    """Locate text brackets outside existing links, code, and HTML attributes."""
+
+    _skip = {"a", "code", "pre", "script", "style"}
+
+    def __init__(self, code: str):
+        super().__init__(convert_charrefs=False)
+        self.starts: set[int] = set()
+        self._lines = [0] + [m.end() for m in re.finditer("\n", code)]
+        self._depth = 0
+        self.feed(code)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self._skip:
+            self._depth += 1
+
+    def handle_endtag(self, tag):
+        if tag in self._skip and self._depth:
+            self._depth -= 1
+
+    def handle_data(self, data):
+        if not self._depth and "[" in data:
+            line, col = self.getpos()
+            start = self._lines[line - 1] + col
+            self.starts.update(start + m.start() for m in re.finditer(r"\[", data))
+
+
 @pass_context
 def linkify(
     context: Context, code: str, namespace: str = "", shorten: bool = True
@@ -320,12 +349,19 @@ def linkify(
     (which are verbose), but undesired for docstrings (where we want to preserve intent).
     """
 
+    # Markdown has already resolved references with explicit definitions.
+    # Only parse the HTML when an unresolved reference may be present.
+    starts = _ReferenceStarts(code).starts if "][" in code else set()
+
     def linkify_repl(m: re.Match):
         """
         Resolve `text` to the most suitable documentation object.
         """
         text = m.group(0)
-        plain_text = text.replace(
+        label = m["label"]
+        if label and m.start() not in starts:
+            return text
+        plain_text = (m["target"] or text).replace(
             '</span><span class="o">.</span><span class="n">', "."
         )
         identifier = plain_text.removesuffix("()")
@@ -352,11 +388,11 @@ def linkify(
             for qualname in qualname_candidates(identifier, namespace):
                 doc = mod.get(qualname)
                 if doc and context["is_public"](doc).strip():
-                    return f'<a href="#{qualname}">{plain_text}</a>'
+                    return f'<a href="#{qualname}">{label or plain_text}</a>'
 
         # Is this a reference pointing straight at a module?
         if identifier in context["all_modules"]:
-            return f'<a href="{relative_link(context["module"].modulename, identifier)}">{identifier}</a>'
+            return f'<a href="{relative_link(context["module"].modulename, identifier)}">{label or identifier}</a>'
 
         try:
             sources = list(possible_sources(context["all_modules"], identifier))
@@ -396,7 +432,7 @@ def linkify(
                             url_text += "()"
                     else:
                         url_text = plain_text
-                    return f'<a href="{relative_link(context["module"].modulename, doc.modulename)}#{qualname}">{url_text}</a>'
+                    return f'<a href="{relative_link(context["module"].modulename, doc.modulename)}#{qualname}">{label or url_text}</a>'
 
         # No matches found.
         return text
@@ -404,7 +440,12 @@ def linkify(
     return Markup(
         re.sub(
             r"""
-            # Part 1: foo.bar or foo.bar() (without backticks)
+            # A plain or inline-code label followed by an identifier.
+            (?<![!\w])
+            \[(?P<label>[^\[\]<>\n]+|<code>[^\[\]<>\n]+</code>)\]
+            \[(?P<target>\.*(?!\d)\w+(?:\.(?!\d)\w+)*(?:\(\))?)\]
+
+            | # Part 1: foo.bar or foo.bar() (without backticks)
             (?<![/=?#&\.])  # heuristic: not part of a URL
             # First part of the identifier (e.g. "foo") - this is optional for relative references.
             (?:
