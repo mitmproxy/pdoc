@@ -108,3 +108,28 @@ def test_rst_include_invalid_options():
             ".. include:: ../README.md\n   :start-line: invalid",
             here / "test_docstrings.py",
         )
+
+
+@pytest.mark.parametrize("embed", [True, False])
+def test_embed_images_in_include(tmp_path, monkeypatch, embed):
+    if embed:
+        monkeypatch.delenv("PDOC_EMBED_IMAGES", raising=False)
+    else:
+        monkeypatch.setenv("PDOC_EMBED_IMAGES", "0")
+
+    svg = '<svg xmlns="http://www.w3.org/2000/svg"/>'
+    (tmp_path / "figure.svg").write_text(svg)
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "chart.svg").write_text(svg)
+    (docs / "README.md").write_text("![Included](chart.svg)")
+    rendered = docstrings.convert(
+        "![Direct](figure.svg)\n\n.. include:: docs/README.md",
+        "restructuredtext",
+        tmp_path / "example.py",
+    )
+    if embed:
+        assert rendered.count("data:image/svg+xml;base64,") == 2
+    else:
+        assert "![Direct](figure.svg)" in rendered
+        assert "![Included](chart.svg)" in rendered

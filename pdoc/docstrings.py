@@ -49,7 +49,7 @@ def convert(docstring: str, docformat: str, source_file: Path | None) -> str:
         if "numpy" in docformat:
             docstring = numpy(docstring)
 
-        if source_file is not None and os.environ.get("PDOC_EMBED_IMAGES") != "0":
+        if source_file is not None:
             docstring = embed_images(docstring, source_file)
 
     except AnyException as e:
@@ -63,6 +63,9 @@ def convert(docstring: str, docformat: str, source_file: Path | None) -> str:
 
 
 def embed_images(docstring: str, source_file: Path) -> str:
+    if os.environ.get("PDOC_EMBED_IMAGES") == "0":
+        return docstring
+
     def local_image_to_data_uri(href: str) -> str:
         image_path = source_file.parent / href
         image_data = image_path.read_bytes()
