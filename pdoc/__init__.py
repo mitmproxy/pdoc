@@ -228,6 +228,10 @@ When linking to identifiers in other modules, the identifier name must be fully 
 For example, <code>\`pdoc.doc.Doc\`</code> will be automatically linked to `pdoc.doc.Doc`,
 while <code>\`Doc\`</code> only works within the `pdoc.doc` module.
 
+To display a shorter name, use `[label][identifier]`.
+For example, `[Doc][pdoc.doc.Doc]` links to [Doc][pdoc.doc.Doc].
+An explicit Markdown link definition for the identifier takes precedence.
+
 pdoc will link all identifiers that are rendered in the current run.
 This means that you need to run `pdoc module_a module_b` to have interlinking between module_a and module_b.
 If you run `pdoc module_a` followed by `pdoc module_b`, there will be no cross-linking between the two modules.

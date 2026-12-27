@@ -4,6 +4,8 @@ from collections.abc import Mapping
 
 import pytest
 
+from pdoc.doc import Module
+from pdoc.render import env
 from pdoc.render_helpers import edit_url
 from pdoc.render_helpers import module_candidates
 from pdoc.render_helpers import possible_sources
@@ -161,3 +163,69 @@ def test_mixed_toc():
 )
 def test_markdown_autolink(md, html):
     assert to_html(md) == html
+
+
+@pytest.mark.parametrize(
+    "source,expected",
+    [
+        (
+            "See [a shorter name][test.testdata.demo.Dog] and [bark][test.testdata.demo.Dog.bark()].",
+            'See <a href="testdata/demo.html#Dog">a shorter name</a> and <a href="testdata/demo.html#Dog.bark">bark</a>.',
+        ),
+        (
+            "[the module][test.testdata.demo]",
+            '<a href="testdata/demo.html">the module</a>',
+        ),
+        (
+            "[local function][test_relative_link]",
+            '<a href="#test_relative_link">local function</a>',
+        ),
+        ("[path][.testdata.demo.Dog]", '<a href="testdata/demo.html#Dog">path</a>'),
+        (
+            "[`Dog`][test.testdata.demo.Dog]",
+            '<a href="testdata/demo.html#Dog"><code>Dog</code></a>',
+        ),
+        (
+            "[Dog & friends][test.testdata.demo.Dog]",
+            '<a href="testdata/demo.html#Dog">Dog &amp; friends</a>',
+        ),
+        ("[missing][test.testdata.demo.Other]", "[missing][test.testdata.demo.Other]"),
+        ("[unknown][other.module]", "[unknown][other.module]"),
+        (
+            "[hidden][test.testdata.demo.Dog.name]",
+            "[hidden][test.testdata.demo.Dog.name]",
+        ),
+        (
+            "[defined][test.testdata.demo.Dog]\n\n[test.testdata.demo.Dog]: https://example.org",
+            '<a href="https://example.org">defined</a>',
+        ),
+        ("![photo][test_relative_link]", "![photo][test_relative_link]"),
+        (
+            "`literal [x][test_relative_link]`",
+            "<code>literal [x][test_relative_link]</code>",
+        ),
+        (
+            '<a href="other">[x][test_relative_link]</a>',
+            '<a href="other">[x][test_relative_link]</a>',
+        ),
+        (
+            '<span title="[x][test_relative_link]">x</span>',
+            '<span title="[x][test_relative_link]">x</span>',
+        ),
+        (
+            "[one][test_relative_link] [two][test_relative_link]",
+            '<a href="#test_relative_link">one</a> <a href="#test_relative_link">two</a>',
+        ),
+    ],
+)
+def test_linkify_reference(source, expected):
+    current = Module.from_name(__name__)
+    other = Module.from_name("test.testdata.demo")
+    template = env.from_string("{{ source | to_html | linkify(shorten=False) }}")
+    rendered = template.render(
+        source=source,
+        module=current,
+        all_modules={current.modulename: current, other.modulename: other},
+        is_public=lambda doc: "" if doc.qualname == "Dog.name" else "yes",
+    )
+    assert rendered == f"<p>{expected}</p>\n"
