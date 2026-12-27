@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from functools import cache
 import os
 from pathlib import Path
 import types
+from typing import Callable
 from typing import Literal
 from typing import Mapping
 from typing import cast
@@ -103,9 +105,19 @@ def html_module(
     - If `mtime` is given, include additional JavaScript on the page for live-reloading.
       This is only passed by `pdoc.web`.
     """
+
+    @cache
+    def member_names(is_public: Callable[[pdoc.doc.Doc], str]) -> frozenset[str]:
+        # Use the template's visibility rules once per page.
+        return frozenset(
+            m.qualname or m.name
+            for m in module.flattened_own_members
+            if is_public(m).strip()
+        )
+
     return env.get_template("module.html.jinja2").render(
         module=module,
-        member_names=frozenset(module.members),
+        member_names=member_names,
         all_modules=all_modules,
         root_module_name=root_module_name(all_modules),
         edit_url=edit_url(

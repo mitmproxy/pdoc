@@ -198,7 +198,8 @@ def to_html(docstring: str, reserved_ids: frozenset[str] = frozenset()) -> str:
 @pass_context
 def to_html_with_context(context: Context, docstring: str) -> str:
     """Reserve this module's member names when generating Markdown heading IDs."""
-    return to_html(docstring, context.get("member_names", frozenset()))
+    names = context["member_names"](context["is_public"])
+    return to_html(docstring, names)
 
 
 @pass_context

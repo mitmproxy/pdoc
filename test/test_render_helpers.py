@@ -132,6 +132,18 @@ def test_markdown_heading_matches_member():
     assert '<h2 id="my_method_one">' in html_module(other, {"other": other})
 
 
+def test_markdown_heading_matches_private_member():
+    def hidden():
+        """@private"""
+
+    module = ModuleType("demo", "## hidden")
+    module.__dict__.update(__all__=["hidden"], hidden=hidden)
+    doc = Module(module)
+    html = html_module(doc, {"demo": doc})
+    assert '<section id="hidden">' not in html
+    assert '<h2 id="hidden">' in html
+
+
 def test_mixed_toc():
     """
     markdown2 can handle mixed markdown and HTML headings.
