@@ -168,19 +168,37 @@ def format_signature(sig: inspect.Signature, colon: bool) -> Markup:
     return Markup(rendered)
 
 
+class _Markdown(markdown2.Markdown):
+    reserved_ids: frozenset[str] = frozenset()
+
+    def header_id_from_text(
+        self, text: str, prefix: str | None, n: int | None = None
+    ) -> str:
+        # Keep API anchors stable. Let markdown2 allocate a numeric suffix
+        # (e.g. -2) which cannot be part of a Python identifier.
+        header_id = super().header_id_from_text(text, prefix, n)
+        if header_id in self.reserved_ids:
+            return super().header_id_from_text(text, prefix, n)
+        return header_id
+
+
 @cache
-def to_html(docstring: str) -> str:
+def to_html(docstring: str, reserved_ids: frozenset[str] = frozenset()) -> str:
     """
     Convert `docstring` from Markdown to HTML.
     """
     # careful: markdown2 returns a subclass of str with an extra
     # .toc_html attribute. don't further process the result,
     # otherwise this attribute will be lost.
-    return markdown2.markdown(  # type: ignore
-        docstring,
-        extras=markdown_extensions,
-        link_patterns=markdown_link_patterns,
-    )
+    md = _Markdown(extras=markdown_extensions, link_patterns=markdown_link_patterns)
+    md.reserved_ids = reserved_ids
+    return md.convert(docstring)
+
+
+@pass_context
+def to_html_with_context(context: Context, docstring: str) -> str:
+    """Reserve this module's member names when generating Markdown heading IDs."""
+    return to_html(docstring, context.get("member_names", frozenset()))
 
 
 @pass_context

@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from types import ModuleType
 
 import pytest
 
+from pdoc.doc import Module
+from pdoc.render import html_module
 from pdoc.render_helpers import edit_url
 from pdoc.render_helpers import module_candidates
 from pdoc.render_helpers import possible_sources
@@ -108,6 +111,25 @@ def test_markdown_toc():
     It's easy to introduce a `.strip()` in there and this gets washed away, so let's test that it works properly.
     """
     assert to_html("#foo\n#bar").toc_html  # type: ignore
+
+
+def test_markdown_heading_matches_member():
+    module = ModuleType("demo", "# Overview\n\n## `my_method_one`\n\n## my_method_one")
+    module.__dict__.update(__all__=["my_method_one"], my_method_one=lambda: None)
+    doc = Module(module)
+    html = html_module(doc, {"demo": doc})
+
+    assert html.count('id="my_method_one"') == 1
+    assert '<section id="my_method_one">' in html
+    assert '<a class="function" href="#my_method_one">' in html
+    for target in ("my_method_one-2", "my_method_one-3"):
+        assert f'<h2 id="{target}">' in html
+        assert f'<a href="#{target}">' in html
+    assert '<h1 id="overview">' in html
+
+    # Rendering the same text without the API member must not reuse those IDs.
+    other = Module(ModuleType("other", module.__doc__))
+    assert '<h2 id="my_method_one">' in html_module(other, {"other": other})
 
 
 def test_mixed_toc():

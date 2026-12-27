@@ -23,7 +23,7 @@ from pdoc.render_helpers import link
 from pdoc.render_helpers import linkify
 from pdoc.render_helpers import minify_css
 from pdoc.render_helpers import root_module_name
-from pdoc.render_helpers import to_html
+from pdoc.render_helpers import to_html_with_context
 from pdoc.render_helpers import to_markdown_with_context
 from pdoc.search import make_index
 from pdoc.search import precompile_index
@@ -105,6 +105,7 @@ def html_module(
     """
     return env.get_template("module.html.jinja2").render(
         module=module,
+        member_names=frozenset(module.members),
         all_modules=all_modules,
         root_module_name=root_module_name(all_modules),
         edit_url=edit_url(
@@ -187,7 +188,7 @@ The Jinja2 environment used to render all templates.
 You can modify this object to add custom filters and globals.
 """
 env.filters["to_markdown"] = to_markdown_with_context
-env.filters["to_html"] = to_html
+env.filters["to_html"] = to_html_with_context
 env.filters["highlight"] = highlight
 env.filters["format_signature"] = format_signature
 env.filters["linkify"] = linkify
