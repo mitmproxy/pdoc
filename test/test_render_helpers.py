@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import types
 
 import pytest
 
+from pdoc.doc import Module
 from pdoc.render_helpers import edit_url
+from pdoc.render_helpers import linkify
 from pdoc.render_helpers import module_candidates
 from pdoc.render_helpers import possible_sources
 from pdoc.render_helpers import qualname_candidates
@@ -161,3 +164,51 @@ def test_mixed_toc():
 )
 def test_markdown_autolink(md, html):
     assert to_html(md) == html
+
+
+def test_linkify_does_not_corrupt_html_links():
+    """Regression test for https://github.com/mitmproxy/pdoc/issues/808."""
+    pkg = types.ModuleType("module")
+    pkg.__path__ = []
+    nested = types.ModuleType("module.nested")
+    pkg_doc = Module(pkg)
+    nested_doc = Module(nested)
+    context = {
+        "module": pkg_doc,
+        "all_modules": {"module": pkg_doc, "module.nested": nested_doc},
+        "is_public": lambda _doc: "true",
+    }
+
+    # Markdown link targeting a dotted module name must not nest an <a> inside href="..."
+    assert (
+        linkify(context, to_html("[nested](module.nested)"))  # type: ignore[arg-type]
+        == '<p><a href="module.nested">nested</a></p>\n'
+    )
+    # Single-quoted href attributes must also be preserved
+    assert (
+        linkify(context, "<a href='module.nested'>nested</a>")  # type: ignore[arg-type]
+        == "<a href='module.nested'>nested</a>"
+    )
+    # Identifier inside link text must not produce nested <a> tags
+    assert (
+        linkify(context, to_html("[See module.nested](https://example.com)"))  # type: ignore[arg-type]
+        == '<p><a href="https://example.com">See module.nested</a></p>\n'
+    )
+    # Normal links remain unchanged
+    assert (
+        linkify(context, to_html("[docs](https://example.com/module.nested)"))  # type: ignore[arg-type]
+        == '<p><a href="https://example.com/module.nested">docs</a></p>\n'
+    )
+    # Autolinks outside attributes/anchors continue to work
+    assert (
+        linkify(context, to_html("See module.nested and `module.nested`"))  # type: ignore[arg-type]
+        == '<p>See <a href="module/nested.html">module.nested</a> and <code><a href="module/nested.html">module.nested</a></code></p>\n'
+    )
+    # Pygments-highlighted dotted identifiers continue to work
+    assert (
+        linkify(
+            context,  # type: ignore[arg-type]
+            '<span class="n">module</span><span class="o">.</span><span class="n">nested</span>',
+        )
+        == '<span class="n"><a href="module/nested.html">module.nested</a></span>'
+    )
