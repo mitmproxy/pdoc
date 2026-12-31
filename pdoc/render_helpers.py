@@ -325,6 +325,8 @@ def linkify(
         Resolve `text` to the most suitable documentation object.
         """
         text = m.group(0)
+        if text.startswith("<"):
+            return text
         plain_text = text.replace(
             '</span><span class="o">.</span><span class="n">', "."
         )
@@ -404,7 +406,10 @@ def linkify(
     return Markup(
         re.sub(
             r"""
-            # Part 1: foo.bar or foo.bar() (without backticks)
+            # Part 0: skip existing <a>...</a> elements so we don't linkify href attributes or link text.
+            (?i:<a\b[^>]*>.*?</a>)
+
+            | # Part 1: foo.bar or foo.bar() (without backticks)
             (?<![/=?#&\.])  # heuristic: not part of a URL
             # First part of the identifier (e.g. "foo") - this is optional for relative references.
             (?:
@@ -431,7 +436,7 @@ def linkify(
             """,
             linkify_repl,
             code,
-            flags=re.VERBOSE,
+            flags=re.VERBOSE | re.DOTALL,
         )
     )
 
