@@ -36,7 +36,7 @@ window.pdocSearch = (function(){
         console.timeEnd("building search index");
     }
 
-    return (term) => searchIndex.search(term, {
+    const searchOptions = {
         fields: {
             qualname: {boost: 4},
             fullname: {boost: 2},
@@ -47,5 +47,23 @@ window.pdocSearch = (function(){
             doc: {boost: 1},
         },
         expand: true
-    });
+    };
+
+    return (term) => {
+        const results = searchIndex.search(term, searchOptions);
+        // Match multi-word searches against identifiers without word separators.
+        if (!/^\s*[\p{L}\p{N}_]+(?:\s+[\p{L}\p{N}_]+)+\s*$/u.test(term))
+            return results;
+
+        const joined = term.replace(/[\s_]+/g, "").toLowerCase();
+        const exactName = result => result.doc.qualname?.split(".").pop()
+            .replaceAll("_", "").toLowerCase() === joined;
+        const seen = new Set(results.map(result => result.ref));
+        const exact = results.filter(exactName);
+        for (const result of searchIndex.search(joined, {...searchOptions, expand: false})) {
+            if (exactName(result) && !seen.has(result.ref))
+                exact.push(result);
+        }
+        return [...exact, ...results.filter(result => !exactName(result))];
+    };
 })();
