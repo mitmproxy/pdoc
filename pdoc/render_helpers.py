@@ -173,14 +173,36 @@ def to_html(docstring: str) -> str:
     """
     Convert `docstring` from Markdown to HTML.
     """
-    # careful: markdown2 returns a subclass of str with an extra
-    # .toc_html attribute. don't further process the result,
-    # otherwise this attribute will be lost.
-    return markdown2.markdown(  # type: ignore
+    rendered = markdown2.markdown(
         docstring,
         extras=markdown_extensions,
         link_patterns=markdown_link_patterns,
     )
+
+    def highlight_code_block(match: re.Match[str]) -> str:
+        # markdown2 has already escaped code contents. Undo that escaping once;
+        # Pygments will escape the literal code again when rendering it.
+        code = html.unescape(match.group(1))
+        options = markdown_extensions.get("fenced-code-blocks") or {}
+        block_formatter = pygments.formatters.HtmlFormatter(
+            **dict(options, wrapcode=True)
+        )
+        return pygments.highlight(code, lexer, block_formatter).rstrip("\n")
+
+    # Explicitly highlighted fences are already wrapped in a div by markdown2.
+    # Only highlight bare, text-only code blocks; leave inline code and HTML
+    # containing child elements alone.
+    highlighted = re.sub(
+        r"<pre><code>([^<]*)</code></pre>", highlight_code_block, rendered
+    )
+    if highlighted == rendered:
+        return rendered  # type: ignore
+
+    # Preserve markdown2's side-channel attributes, notably the table of
+    # contents, across the HTML transformation.
+    result = markdown2.UnicodeWithAttrs(highlighted)
+    result.__dict__.update(rendered.__dict__)
+    return result  # type: ignore
 
 
 @pass_context
