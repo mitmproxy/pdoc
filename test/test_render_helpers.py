@@ -110,6 +110,36 @@ def test_markdown_toc():
     assert to_html("#foo\n#bar").toc_html  # type: ignore
 
 
+@pytest.mark.parametrize(
+    "block",
+    [
+        "```\nif x < 2:\n    print('a & b')\n```",
+        "    if x < 2:\n        print('a & b')",
+    ],
+)
+def test_markdown_code_blocks_default_to_python(block):
+    result = to_html("#Example\n\n" + block)
+    assert '<div class="pdoc-code codehilite">' in result
+    assert '<span class="k">if</span>' in result
+    assert "&lt;" in result and "&amp;" in result
+    assert result.toc_html  # type: ignore
+
+    # HTML escapes in source code must be decoded exactly once, not twice.
+    escaped = to_html("```\nvalue = '&amp; <tag>'\n```")
+    assert "&amp;amp;" in escaped
+    assert "&lt;tag&gt;" in escaped
+    assert "<tag>" not in escaped
+
+
+def test_markdown_explicit_code_block_language_is_preserved():
+    code = "if x < 2:"
+    assert '<span class="k">if</span>' not in to_html("```text\n" + code + "\n```")
+    assert "<code>if x &lt; 2:</code>" in to_html("`" + code + "`")
+    assert "<pre><code><em>literal markup</em></code></pre>" in to_html(
+        "<pre><code><em>literal markup</em></code></pre>"
+    )
+
+
 def test_mixed_toc():
     """
     markdown2 can handle mixed markdown and HTML headings.

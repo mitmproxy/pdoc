@@ -460,6 +460,8 @@ In addition, the following extra syntax elements are enabled:
   - **[fenced-code-blocks][]:** Allows a code block to not have to be
     indented by fencing it with <code>```</code> on a line before and after.
     Based on [GitHub-Flavored Markdown][] with support for syntax highlighting.
+    Unhighlighted block code (including indented blocks) is highlighted as Python by default.
+    Use the explicit `text` language for plain text or terminal output.
   - **[footnotes][]:** Support footnotes as in use on daringfireball.net
     and implemented in other Markdown processors.
   - **[header-ids][]:** Adds "id" attributes to headers. The id value
